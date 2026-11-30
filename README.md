@@ -1,0 +1,48 @@
+# claude-desktop-profiles
+
+Run a second Claude Desktop account (for example, a work account) next to your usual one on macOS.
+Each extra profile gets its own sign-in, its own launcher, and its own Dock icon in a different color.
+
+This is an unofficial workaround. It is not made or supported by Anthropic.
+
+## Install
+
+Requirements: macOS on Apple silicon, Claude Desktop in `/Applications`, and the Xcode Command Line Tools (`xcode-select --install`).
+
+```bash
+./install.sh            # profile "Work" with a blue icon
+./install.sh Research 1.5   # profile "Research" with a green icon
+```
+
+The second argument rotates the hue of Claude's icon, in radians.
+Open the profile from Spotlight or Launchpad as "Claude Work" (or "Claude <NAME>"), and sign in with the other account.
+Your regular Claude.app keeps working as before.
+
+## How it works
+
+- **Separate sign-in.** The profile runs Claude with `--user-data-dir=~/Library/Application Support/Claude-<NAME>`, so it has its own cookies, settings and connectors.
+- **Separate Dock icon.** macOS takes the Dock icon from the running app bundle. The launcher therefore runs a copy of Claude.app in `~/Applications/.claude-<name>-runtime/`. The copy is an APFS clone, so it uses almost no extra disk space. The copy has its own display name, bundle ID and tinted icon.
+- **Signing.** Changing the copy breaks Anthropic's signature, so `build-runtime` signs the outer bundle again with an ad-hoc signature. The nested helpers and frameworks keep Anthropic's signatures.
+- **One window per profile.** Claude does not stop a second instance from opening the same profile. The launcher checks for a running instance of its profile and brings that one to the front instead of starting another.
+- **Updates.** The copy does not update itself. The launcher compares the copy's version with `/Applications/Claude.app` and rebuilds the copy when they differ. If the rebuild fails, it opens the profile with the regular Claude.app, without the custom icon. The error goes to `~/Applications/.claude-<name>-runtime.log`.
+
+## Limitations
+
+The ad-hoc signature cannot carry the entitlements that only Anthropic's signature may carry, so `build-runtime` removes them. In the extra profile:
+
+- Passkey and hardware-key sign-in, and Microsoft single sign-on, may not work, because their keychain access groups are removed.
+- macOS may ask once whether the app may use "Claude Safe Storage" in the keychain. Choose Always Allow.
+- Privacy permissions such as Screen Recording and Accessibility are granted separately for the copy.
+- `claude://` links still open your regular Claude.
+- Claude Code settings in `~/.claude` are shared between profiles, because they are outside the app's data folder.
+
+A future Claude update may change something this setup depends on.
+
+## Uninstall
+
+Quit the profile first.
+
+```bash
+./uninstall.sh                      # removes the "Work" launcher and app copy, keeps the profile data
+./uninstall.sh Work --delete-data   # also deletes the profile data, which signs that account out
+```
