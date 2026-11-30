@@ -3,6 +3,8 @@
 Run a second Claude Desktop account (for example, a work account) next to your usual one on macOS.
 Each extra profile gets its own sign-in, its own launcher, and its own Dock icon in a different color.
 
+<img src="docs/dock.png" width="346" alt="The Dock with the regular orange Claude icon next to a blue Claude Work icon">
+
 This is an unofficial workaround. It is not made or supported by Anthropic.
 
 ## Install
@@ -58,3 +60,7 @@ Quit the profile first.
 ./uninstall.sh                      # removes the "Work" launcher and app copy, keeps the profile data
 ./uninstall.sh Work --delete-data   # also deletes the profile data, which signs that account out
 ```
+
+## License
+
+MIT. See [LICENSE](LICENSE).
