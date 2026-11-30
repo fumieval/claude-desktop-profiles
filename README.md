@@ -10,11 +10,23 @@ This is an unofficial workaround. It is not made or supported by Anthropic.
 Requirements: macOS on Apple silicon, Claude Desktop in `/Applications`, and the Xcode Command Line Tools (`xcode-select --install`).
 
 ```bash
-./install.sh            # profile "Work" with a blue icon
-./install.sh Research 1.5   # profile "Research" with a green icon
+./install.sh
 ```
 
-The second argument rotates the hue of Claude's icon, in radians.
+The setup asks for a profile name and an icon color. Each color in the list has a swatch next to it, and the full icon is shown before you confirm:
+
+- In iTerm2, WezTerm, kitty and Ghostty, the icon appears in the terminal.
+- In other terminals, a larger swatch appears, and `p` opens the full icon in a Quick Look window.
+
+Running the setup again with an existing name replaces that profile's launcher and icon and keeps its sign-in.
+
+To install without questions, for example from a script, pass the name and optionally a hue rotation in radians:
+
+```bash
+./install.sh Work            # blue icon (hue 3.4)
+./install.sh Research 1.5    # green icon
+```
+
 Open the profile from Spotlight or Launchpad as "Claude Work" (or "Claude <NAME>"), and sign in with the other account.
 Your regular Claude.app keeps working as before.
 
