@@ -35,6 +35,7 @@ prepare() {
   exec 3<&0 </dev/null   # keep the build tools from reading the user's keystrokes
   swiftc -O "$REPO/src/activate-pid.swift" -o "$WORK/activate-pid"
   swiftc -O "$REPO/src/icon-tool.swift" -o "$WORK/icon-tool"
+  swiftc -O "$REPO/src/link-router.swift" -o "$WORK/link-router" 2>/dev/null   # silences deprecation warnings
   iconutil -c iconset /Applications/Claude.app/Contents/Resources/electron.icns -o "$WORK/src.iconset"
   exec 0<&3 3<&-
 }
@@ -259,6 +260,59 @@ EOF
   fi
 }
 
+# ---------------------------------------------------------------- link router
+
+# Claude Link Router receives claude:// links (sign-in and MCP authorization callbacks) and opens each
+# in the right profile, asking when more than one is running. A LaunchAgent keeps it running.
+install_router() {
+  local R="$HOME/Applications/Claude Link Router.app"
+  local label=local.claude-link-router
+  local agent="$HOME/Library/LaunchAgents/$label.plist"
+
+  launchctl bootout "gui/$(id -u)/$label" 2>/dev/null || true
+  rm -rf "$R"
+  mkdir -p "$R/Contents/MacOS"
+  cp "$WORK/link-router" "$R/Contents/MacOS/link-router"
+  cat > "$R/Contents/Info.plist" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleName</key><string>Claude Link Router</string>
+  <key>CFBundleIdentifier</key><string>$label</string>
+  <key>CFBundleExecutable</key><string>link-router</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleVersion</key><string>1</string>
+  <key>LSUIElement</key><true/>
+  <key>CFBundleURLTypes</key>
+  <array><dict>
+    <key>CFBundleURLName</key><string>Claude link</string>
+    <key>CFBundleURLSchemes</key><array><string>claude</string></array>
+  </dict></array>
+</dict>
+</plist>
+EOF
+  codesign --force --sign - "$R" 2>/dev/null || true
+  /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$R"
+
+  mkdir -p "$HOME/Library/LaunchAgents"
+  cat > "$agent" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>$label</string>
+  <key>ProgramArguments</key><array><string>$R/Contents/MacOS/link-router</string></array>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>ProcessType</key><string>Interactive</string>
+</dict>
+</plist>
+EOF
+  launchctl bootstrap "gui/$(id -u)" "$agent"
+  echo "claude:// links now open in the profile you choose (Claude Link Router)."
+}
+
 # ---------------------------------------------------------------- main
 
 if [ $# -gt 0 ] || [ ! -t 0 ]; then
@@ -269,10 +323,12 @@ if [ $# -gt 0 ] || [ ! -t 0 ]; then
   echo "Preparing..."
   prepare
   install_profile
+  install_router
 else
   printf 'Preparing...'
   prepare
   printf '\r\033[K'
   wizard
   install_profile
+  install_router
 fi

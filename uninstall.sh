@@ -26,3 +26,13 @@ if [ "$DELETE_DATA" = 1 ]; then
 else
   echo "Profile data kept in ~/Library/Application Support/Claude-$NAME (use --delete-data to remove it)."
 fi
+
+# Remove Claude Link Router once no extra profile is left, and give claude:// back to the regular Claude.
+remaining=$(ls "$HOME/Applications"/Claude\ *.app/Contents/Resources/profile.env 2>/dev/null | wc -l | tr -d ' ')
+ROUTER="$HOME/Applications/Claude Link Router.app"
+if [ "$remaining" = 0 ] && [ -d "$ROUTER" ]; then
+  launchctl bootout "gui/$(id -u)/local.claude-link-router" 2>/dev/null || true
+  "$ROUTER/Contents/MacOS/link-router" --release || true
+  rm -rf "$ROUTER" "$HOME/Library/LaunchAgents/local.claude-link-router.plist"
+  echo "No profiles left: removed Claude Link Router. claude:// links open in Claude again."
+fi
